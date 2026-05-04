@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>약분과 통분 퀴즈 배틀 (1인용)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 한글 폰트를 위해 Jua 폰트 추가 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Outfit:wght@400;700&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.6); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.8); }
+
+        body {
+            font-family: 'Jua', sans-serif;
+            user-select: none;
+        }
+
+        .font-display { font-family: 'Outfit', sans-serif; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .gradient-text {
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        /* 분수 스타일링 */
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 0.3rem;
+            line-height: 1.2;
+        }
+        .fraction .num { padding: 0 0.2rem; }
+        .fraction .den { border-top: 0.15em solid currentColor; padding: 0 0.2rem; }
+
+        /* 애니메이션 */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .animate-pulse-fast { animation: pulse-fast 0.5s ease-in-out infinite; }
+
+        /* 캐릭터 스타일 */
+        .character-face {
+            width: 120px;
+            height: 120px;
+            background: #FFD166;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: inset -10px -10px 0 rgba(0,0,0,0.1);
+            margin: 0 auto;
+        }
+        .eye {
+            width: 20px;
+            height: 20px;
+            background: #333;
+            border-radius: 50%;
+            position: absolute;
+            top: 40px;
+        }
+        .eye.left { left: 30px; }
+        .eye.right { right: 30px; }
+        .mouth {
+            width: 40px;
+            height: 20px;
+            border-bottom: 4px solid #333;
+            border-radius: 0 0 50% 50%;
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .character-happy .mouth { height: 30px; background: #EF476F; border-bottom: none; border-radius: 0 0 40px 40px; }
+        .character-sad .mouth { border-bottom: none; border-top: 4px solid #333; border-radius: 50% 50% 0 0; bottom: 20px; }
+
+        .btn-hover-effect {
+            transition: all 0.2s;
+        }
+        .btn-hover-effect:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .btn-hover-effect:active {
+            transform: translateY(1px);
+        }
+
+        /* 프로그레스 바 */
+        #timer-bar {
+            transition: width 0.1s linear;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-900 via-purple-900 to-black min-h-screen text-slate-100 flex flex-col">
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="toast text-lg">메시지</div>
+
+    <!-- 메인 컨테이너 -->
+    <div id="app" class="flex-1 w-full max-w-5xl mx-auto p-2 md:p-8 flex flex-col justify-center">
+        <!-- 뷰 렌더링 영역 -->
+        <div id="view-container" class="w-full">
+            <div class="text-center py-20">
+                <div class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-purple-500 mx-auto"></div>
+                <p class="mt-4 text-xl text-purple-300">로딩 중...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 로컬 게임 로직 (서버 없음) -->
+    <script>
+        // 전역 게임 상태 (서버 없이 메모리에서만 동작)
+        let gameState = {
+            nickname: localStorage.getItem('math_nickname') || '',
+            score: 0,
+            currentRound: 0,
+            question: null,
+            hasAnswered: false,
+            roundEndTime: 0,
+            lastAnswerCorrect: null
+        };
+
+        const TOTAL_ROUNDS = 10;
+        const ROUND_TIME_MS = 15000; // 15초
+        let timerInterval = null;
+
+        // --- 유틸리티 함수 ---
+        function showToast(message, duration = 2000) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), duration);
+        }
+
+        function playSound(type) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1046.50, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.5);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.3);
+                }
+            } catch(e) { console.log('Audio error'); }
+        }
+
+        function formatFractionText(text) {
+            const parts = text.split(', ');
+            let formattedHtml = '';
+            parts.forEach((part, index) => {
+                const fractionMatch = part.match(/^(\d+)\/(\d+)$/);
+                if (fractionMatch) {
+                    formattedHtml += `<span class="fraction text-2xl md:text-5xl font-bold"><span class="num">${fractionMatch[1]}</span><span class="den">${fractionMatch[2]}</span></span>`;
+                } else {
+                    formattedHtml += `<span class="text-2xl md:text-5xl font-bold">${part}</span>`;
+                }
+                if (index < parts.length - 1) formattedHtml += `<span class="mx-1 md:mx-2 text-xl md:text-2xl">,</span>`;
+            });
+            return formattedHtml;
+        }
+
+        function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+        function lcm(a, b) { return (a * b) / gcd(a, b); }
+
+        // --- 문제 생성 로직 ---
+        function generateQuestion() {
+            const isSimplification = Math.random() > 0.5;
+            if (isSimplification) {
+                // 약분 문제
+                const multipliers = [2, 3, 4, 5];
+                const multiplier = multipliers[Math.floor(Math.random() * multipliers.length)];
+                let num, den;
+                do {
+                    num = Math.floor(Math.random() * 8) + 1;
+                    den = Math.floor(Math.random() * 8) + 2;
+                } while (num >= den || gcd(num, den) !== 1);
+
+                const qNum = num * multiplier;
+                const qDen = den * multiplier;
+
+                const correctAns = `${num}/${den}`;
+                let options = [correctAns];
+
+                while(options.length < 4) {
+                    let wNum = num + Math.floor(Math.random() * 3) - 1;
+                    let wDen = den + Math.floor(Math.random() * 3) - 1;
+                    if(wNum <= 0) wNum = 1;
+                    if(wDen <= 1) wDen = 2;
+                    let wrongAns = `${wNum}/${wDen}`;
+                    let g = gcd(wNum, wDen);
+                    wrongAns = `${wNum/g}/${wDen/g}`;
+
+                    if(!options.includes(wrongAns) && wrongAns !== correctAns) {
+                        options.push(wrongAns);
+                    }
+                }
+                options.sort(() => Math.random() - 0.5);
+                return {
+                    type: 'simplification',
+                    title: '기약분수로 나타내세요!',
+                    text: `${qNum}/${qDen}`,
+                    options: options,
+                    correctIndex: options.indexOf(correctAns)
+                };
+            } else {
+                // 통분 문제
+                let den1, den2;
+                do {
+                    den1 = Math.floor(Math.random() * 6) + 2;
+                    den2 = Math.floor(Math.random() * 6) + 2;
+                } while (den1 === den2 || gcd(den1, den2) === Math.max(den1, den2));
+
+                const num1 = Math.floor(Math.random() * (den1 - 1)) + 1;
+                const num2 = Math.floor(Math.random() * (den2 - 1)) + 1;
+
+                const lcmVal = lcm(den1, den2);
+                const cNum1 = num1 * (lcmVal / den1);
+                const cNum2 = num2 * (lcmVal / den2);
+
+                const correctAns = `${cNum1}/${lcmVal}, ${cNum2}/${lcmVal}`;
+                let options = [correctAns];
+
+                while(options.length < 4) {
+                    let wLcm = lcmVal;
+                    if(options.length === 1) wLcm = den1 * den2;
+                    else if (options.length === 2) wLcm = lcmVal * 2;
+                    else wLcm = lcmVal + (Math.random() > 0.5 ? den1 : den2);
+
+                    let wNum1 = Math.round(num1 * (wLcm / den1));
+                    let wNum2 = Math.round(num2 * (wLcm / den2));
+                    
+                    if(Math.random() > 0.5) wNum1 += (Math.random() > 0.5 ? 1 : -1);
+                    else wNum2 += (Math.random() > 0.5 ? 1 : -1);
+
+                    let wrongAns = `${wNum1}/${wLcm}, ${wNum2}/${wLcm}`;
+                    if(!options.includes(wrongAns) && wrongAns !== correctAns) {
+                        options.push(wrongAns);
+                    }
+                }
+                options.sort(() => Math.random() - 0.5);
+                return {
+                    type: 'common_denominator',
+                    title: '공통분모로 통분하세요!',
+                    text: `${num1}/${den1}, ${num2}/${den2}`,
+                    options: options,
+                    correctIndex: options.indexOf(correctAns)
+                };
+            }
+        }
+
+        // --- 게임 흐름 제어 ---
+        function startGame() {
+            gameState.score = 0;
+            gameState.currentRound = 1;
+            gameState.hasAnswered = false;
+            gameState.lastAnswerCorrect = null;
+            gameState.question = generateQuestion();
+            gameState.roundEndTime = Date.now() + ROUND_TIME_MS;
+            renderView('game');
+        }
+
+        function submitAnswer(index) {
+            if (gameState.hasAnswered) return;
+            gameState.hasAnswered = true;
+            stopLocalTimer(); // 답변하면 즉시 타이머 멈춤
+            
+            const isCorrect = gameState.question.correctIndex === index;
+            gameState.lastAnswerCorrect = isCorrect;
+
+            if(isCorrect) {
+                playSound('correct');
+                gameState.score += 100;
+            } else {
+                playSound('wrong');
+            }
+
+            // 정답/오답 확인을 위해 화면 다시 그리기
+            renderView('game');
+
+            // 2초 후 다음 라운드 진행
+            setTimeout(() => {
+                if (gameState.currentRound >= TOTAL_ROUNDS) {
+                    renderView('result');
+                } else {
+                    gameState.currentRound++;
+                    gameState.question = generateQuestion();
+                    gameState.hasAnswered = false;
+                    gameState.lastAnswerCorrect = null;
+                    gameState.roundEndTime = Date.now() + ROUND_TIME_MS;
+                    renderView('game');
+                }
+            }, 2000);
+        }
+
+        // --- UI 렌더링 관리 ---
+        const container = document.getElementById('view-container');
+
+        function renderView(viewName) {
+            let html = '';
+            switch(viewName) {
+                case 'lobby':
+                    html = renderLobbyTemplate();
+                    break;
+                case 'game':
+                    html = renderGameTemplate();
+                    break;
+                case 'result':
+                    html = renderResultTemplate();
+                    break;
+                default:
+                    html = `<p class="text-center">Error: View not found</p>`;
+            }
+            container.innerHTML = html;
+            attachEvents(viewName);
+
+            if(viewName === 'game') startLocalTimer();
+            else stopLocalTimer();
+        }
+
+        // 타이머 UI 처리
+        function startLocalTimer() {
+            stopLocalTimer();
+            if(gameState.hasAnswered) return;
+            
+            const timerBar = document.getElementById('timer-bar');
+            const timeText = document.getElementById('time-text');
+            
+            timerInterval = setInterval(() => {
+                const timeLeft = Math.max(0, gameState.roundEndTime - Date.now());
+                const percentage = (timeLeft / ROUND_TIME_MS) * 100;
+                
+                if(timerBar) {
+                    timerBar.style.width = `${percentage}%`;
+                    if(percentage < 30) timerBar.classList.replace('bg-green-400', 'bg-red-500');
+                    else timerBar.classList.replace('bg-red-500', 'bg-green-400');
+                }
+                if(timeText) {
+                    timeText.innerText = Math.ceil(timeLeft / 1000);
+                }
+
+                // 시간 초과 처리
+                if(timeLeft <= 0 && !gameState.hasAnswered) {
+                    submitAnswer(-1); // -1은 무조건 오답 처리됨
+                }
+            }, 100);
+        }
+
+        function stopLocalTimer() {
+            if(timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        // --- 템플릿 ---
+        function renderLobbyTemplate() {
+            return `
+                <div class="glass-card p-8 md:p-12 max-w-lg mx-auto transform transition-all">
+                    <div class="text-center mb-8">
+                        <div class="character-face animate-float mb-4 character-happy">
+                            <div class="eye left"></div><div class="eye right"></div>
+                            <div class="mouth"></div>
+                        </div>
+                        <h1 class="text-4xl md:text-5xl font-extrabold text-transparent gradient-text bg-gradient-to-r from-purple-400 to-pink-400 mb-2 font-display">약분통분 마스터</h1>
+                        <p class="text-purple-200 text-lg">혼자서 분수 문제를 마스터해봐요!</p>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-purple-200 mb-2 text-center">내 이름 (또는 별명)</label>
+                            <input type="text" id="nickname-input" value="${gameState.nickname}" placeholder="이름을 입력하세요" maxlength="6" class="w-full px-4 py-4 bg-white bg-opacity-10 border border-purple-400/30 rounded-xl text-white placeholder-purple-300/50 focus:outline-none focus:ring-2 focus:ring-purple-400 text-center text-2xl font-bold">
+                        </div>
+                        
+                        <button id="btn-start" class="btn-hover-effect w-full py-5 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-xl font-bold text-2xl shadow-lg">게임 시작하기</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderGameTemplate() {
+            const q = gameState.question;
+            if(!q) return '<div class="text-center text-2xl">문제를 불러오는 중...</div>';
+
+            const isAnswered = gameState.hasAnswered;
+            
+            // 플레이어 점수판 (간단히 1인용으로)
+            let scoreHtml = `
+                <div class="flex justify-center mb-3 md:mb-6">
+                    <div class="bg-black/20 px-6 py-2 rounded-full flex items-center border border-pink-500 text-lg">
+                        <span class="font-bold mr-2 text-pink-300">${gameState.nickname || '익명'}</span>
+                        <span class="text-yellow-300 font-display font-bold">점수: ${gameState.score}</span>
+                    </div>
+                </div>
+            `;
+
+            // 남은 시간 계산
+            const timeLeft = Math.max(0, gameState.roundEndTime - Date.now());
+            const percentage = (timeLeft / ROUND_TIME_MS) * 100;
+            const barColor = percentage < 30 ? 'bg-red-500' : 'bg-green-400';
+
+            // 선택지 생성
+            let optionsHtml = '';
+            q.options.forEach((opt, idx) => {
+                let btnClass = "bg-white/10 hover:bg-white/20 border-white/20";
+                
+                // 결과 확인 상태
+                if(isAnswered) {
+                    if(idx === q.correctIndex) {
+                        btnClass = "bg-green-500 border-green-400 shadow-[0_0_15px_rgba(34,197,94,0.5)]"; // 정답 초록색
+                    } else {
+                        btnClass = "bg-red-500/30 border-red-500/30 opacity-50"; // 오답 희미하게
+                    }
+                }
+
+                optionsHtml += `
+                    <button class="option-btn btn-hover-effect p-3 md:p-6 rounded-xl md:rounded-2xl border-2 font-bold text-xl md:text-2xl flex items-center justify-center min-h-[70px] md:min-h-[100px] transition-all ${btnClass}" data-index="${idx}" ${isAnswered ? 'disabled' : ''}>
+                        ${formatFractionText(opt)}
+                    </button>
+                `;
+            });
+
+            // 캐릭터 표정
+            let faceClass = 'character-happy';
+            if(isAnswered) {
+                 faceClass = gameState.lastAnswerCorrect ? 'character-happy' : 'character-sad';
+            }
+
+            return `
+                <div class="max-w-4xl mx-auto w-full">
+                    <!-- 상단 정보 -->
+                    <div class="flex justify-between items-center mb-2 md:mb-4">
+                        <div class="bg-purple-900/50 px-3 py-1 md:px-4 md:py-2 rounded-full font-bold text-sm md:text-base">Round ${gameState.currentRound} <span class="text-purple-300 text-xs md:text-sm">/ ${TOTAL_ROUNDS}</span></div>
+                        <div class="text-lg md:text-xl font-display font-bold flex items-center"><span class="mr-1 md:mr-2">⏱</span> <span id="time-text">${Math.ceil(timeLeft/1000)}</span></div>
+                    </div>
+                    
+                    <!-- 프로그레스 바 -->
+                    <div class="w-full bg-black/30 h-2 md:h-3 rounded-full mb-3 md:mb-8 overflow-hidden">
+                        <div id="timer-bar" class="h-full ${barColor}" style="width: ${percentage}%"></div>
+                    </div>
+
+                    ${scoreHtml}
+
+                    <!-- 메인 문제 카드 -->
+                    <div class="glass-card p-4 md:p-12 mb-3 md:mb-8 text-center relative overflow-hidden">
+                        <div class="absolute -top-10 -right-10 w-24 h-24 md:w-32 md:h-32 bg-pink-500/20 rounded-full blur-3xl"></div>
+                        <div class="absolute -bottom-10 -left-10 w-24 h-24 md:w-32 md:h-32 bg-blue-500/20 rounded-full blur-3xl"></div>
+
+                        <div class="character-face mb-2 md:mb-6 ${faceClass} ${!isAnswered ? 'animate-pulse-fast' : ''} transform scale-[0.6] md:scale-100 origin-center -my-6 md:my-0">
+                            <div class="eye left"></div><div class="eye right"></div>
+                            <div class="mouth"></div>
+                        </div>
+                        
+                        <h2 class="text-base md:text-2xl text-purple-200 mb-2 md:mb-6 font-bold -mt-2 md:mt-0">${q.title}</h2>
+                        <div class="my-3 md:my-8 flex justify-center items-center">
+                            ${formatFractionText(q.text)}
+                        </div>
+                    </div>
+
+                    <!-- 선택지 (모바일 2열 바둑판) -->
+                    <div class="grid grid-cols-2 gap-2 md:gap-4">
+                        ${optionsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResultTemplate() {
+            const maxScore = TOTAL_ROUNDS * 100;
+            const score = gameState.score;
+            let message = "";
+            let messageColor = "";
+
+            if (score === maxScore) { message = "만점이에요! 완벽한 분수 마스터! 🥇"; messageColor = "text-yellow-300"; }
+            else if (score >= 700) { message = "참 잘했어요! 조금만 더 연습하면 만점! 🥈"; messageColor = "text-blue-300"; }
+            else if (score >= 400) { message = "좋아요! 꾸준히 연습해 볼까요? 🥉"; messageColor = "text-green-300"; }
+            else { message = "괜찮아요! 다시 한번 도전해 보세요! 💪"; messageColor = "text-pink-300"; }
+
+            return `
+                <div class="glass-card p-8 md:p-12 max-w-lg mx-auto text-center relative overflow-hidden">
+                    <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+PGNpcmNsZSBjeD0iMTAiIGN5PSIxMCIgcj0iMiIgZmlsbD0icmdiYSgyNTUsIDI1NSwgMjU1LCAwLjA1KSIvPjwvc3ZnPg==')] opacity-50"></div>
+                    
+                    <h1 class="text-5xl font-display font-extrabold text-transparent gradient-text bg-gradient-to-b from-yellow-300 to-yellow-600 mb-4 relative z-10">결과 발표!</h1>
+                    
+                    <div class="bg-black/30 rounded-2xl p-6 mb-8 relative z-10 border border-white/10">
+                        <p class="text-xl text-purple-200 mb-2">${gameState.nickname || '익명'} 님의 점수</p>
+                        <div class="text-6xl font-display font-extrabold text-transparent gradient-text bg-gradient-to-r from-purple-400 to-pink-400 mb-4">
+                            ${score} <span class="text-2xl text-purple-300 font-normal">/ ${maxScore}</span>
+                        </div>
+                        <p class="text-xl font-bold ${messageColor}">${message}</p>
+                    </div>
+
+                    <div class="relative z-10 space-y-4">
+                        <button id="btn-replay" class="btn-hover-effect w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl font-bold text-2xl shadow-lg">다시 하기</button>
+                        <button id="btn-home" class="btn-hover-effect w-full py-4 bg-white bg-opacity-10 hover:bg-opacity-20 border border-white/20 rounded-xl font-bold text-xl text-purple-200">처음 화면으로</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- 이벤트 연결 ---
+        function attachEvents(viewName) {
+            if(viewName === 'lobby') {
+                const nickInput = document.getElementById('nickname-input');
+                const btnStart = document.getElementById('btn-start');
+
+                btnStart.onclick = () => {
+                    let n = nickInput.value.trim();
+                    if(n) localStorage.setItem('math_nickname', n);
+                    gameState.nickname = n;
+                    startGame();
+                };
+            }
+
+            if(viewName === 'game') {
+                const options = document.querySelectorAll('.option-btn');
+                options.forEach(btn => {
+                    btn.onclick = (e) => {
+                        const idx = parseInt(e.currentTarget.getAttribute('data-index'));
+                        submitAnswer(idx);
+                    };
+                });
+            }
+
+            if(viewName === 'result') {
+                const btnReplay = document.getElementById('btn-replay');
+                const btnHome = document.getElementById('btn-home');
+
+                btnReplay.onclick = () => startGame();
+                btnHome.onclick = () => renderView('lobby');
+            }
+        }
+
+        // 앱 시작
+        renderView('lobby');
+
+    </script>
+</body>
+</html>
